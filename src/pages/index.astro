@@ -1,0 +1,86 @@
+---
+import Base from '../layouts/Base.astro';
+const { supabase, profile } = Astro.locals;
+const { data } = await supabase.from('debates').select('*').eq('is_published', true)
+  .lte('published_at', new Date().toISOString()).order('published_at', { ascending: false });
+const all: any[] = data ?? [];
+const live = all.filter((d) => new Date(d.expires_at) > new Date());
+const archived = all.filter((d) => new Date(d.expires_at) <= new Date());
+const [head, ...rest] = live;
+
+const left = (d: any) => {
+  const ms = new Date(d.expires_at).getTime() - Date.now();
+  const dd = Math.floor(ms / 864e5), hh = Math.floor((ms % 864e5) / 36e5);
+  return `ACTIVE TRIAL / ${String(dd).padStart(2, '0')}D ${String(hh).padStart(2, '0')}H REMAINING`;
+};
+const locked = (d: any) => new Date(d.expires_at).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase();
+
+let pct: number[] = [];
+if (head) {
+  const { data: t } = await supabase.rpc('debate_tally', { d: head.id });
+  const c = head.options.map((_: string, i: number) => t?.find((x: any) => x.choice === i)?.votes ?? 0);
+  const sum = c.reduce((a: number, b: number) => a + b, 0);
+  pct = c.map((v: number) => (sum ? Math.round((v / sum) * 100) : Math.round(100 / c.length)));
+}
+const tone = ['#161513', '#FF5430', '#D0CCC0'];
+---
+<Base title="bestofthecape." active="home">
+  <main class="w" style="padding-top:48px;padding-bottom:96px">
+    {head ? (
+      <section style="display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center" class="hero">
+        <div style="aspect-ratio:4/5;background:var(--line)">
+          {head.image_url && <img src={head.image_url} alt="" style="width:100%;height:100%;object-fit:cover;display:block" />}
+        </div>
+        <div>
+          <p class="label live">{left(head)}</p>
+          <p class="label" style="margin-top:20px">{head.area}{head.category_meta && ` / ${head.category_meta}`}</p>
+          <h1 style="margin:8px 0 20px">{head.title}</h1>
+          <p style="border-left:3px solid var(--coral);padding-left:16px;font-size:1.1rem">{head.stance}</p>
+          <div style="display:flex;height:8px;margin:28px 0 8px" aria-hidden="true">
+            {pct.map((p, i) => <div style={`flex:${p || 1};background:${tone[i % 3]}`}></div>)}
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            {head.options.map((o: string, i: number) => <span class="label">{o} {pct[i]}%</span>)}
+          </div>
+          {head.benchmark_order && <p style="margin-top:28px"><span class="label">Benchmark order</span><br />{head.benchmark_order}</p>}
+          {head.field_note && <p style="margin-top:16px"><span class="label">Field note</span><br />{head.field_note}</p>}
+        </div>
+      </section>
+    ) : (
+      <section style="padding:96px 0;max-width:560px">
+        <h1>The first trial opens soon.</h1>
+        <p style="margin-top:16px;color:var(--mute)">Nothing is on trial yet.</p>
+        {profile?.is_admin && <p style="margin-top:24px"><a class="btn" href="/admin">Open the dashboard</a></p>}
+      </section>
+    )}
+
+    {rest.length > 0 && (
+      <section style="margin-top:80px">
+        <h2>Currently on trial</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:24px;margin-top:24px">
+          {rest.map((d) => (
+            <article style="background:var(--card);border:1px solid var(--line);padding:20px">
+              <p class="label live">{left(d)}</p>
+              <h3 style="margin:12px 0 8px">{d.title}</h3><p style="color:var(--mute)">{d.stance}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {archived.length > 0 && (
+      <section style="margin-top:80px">
+        <h2>Archived records</h2>
+        <div style="display:grid;gap:0;margin-top:24px;border-top:1px solid var(--line)">
+          {archived.map((d) => (
+            <article style="padding:20px 0;border-bottom:1px solid var(--line)">
+              <p class="label">ARCHIVED RECORD / LOCKED {locked(d)}</p>
+              <h3 style="margin-top:8px">{d.title}</h3>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
+  </main>
+  <style>@media(max-width:760px){.hero{grid-template-columns:1fr!important}}</style>
+</Base>

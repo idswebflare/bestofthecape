@@ -1,0 +1,53 @@
+---
+import Base from '../../layouts/Base.astro';
+const { data } = await Astro.locals.supabase.from('debates').select('*').order('created_at', { ascending: false });
+const rows: any[] = data ?? [];
+const err = Astro.url.searchParams.get('error');
+const state = (d: any) => !d.is_published ? 'Draft' : new Date(d.published_at) > new Date() ? 'Scheduled' : new Date(d.expires_at) > new Date() ? 'Live' : 'Archived';
+---
+<Base title="Admin. bestofthecape." active="admin">
+  <main class="w" style="padding:48px 24px 96px;display:grid;gap:56px">
+    <section>
+      <h1 style="font-size:2rem">New trial</h1>
+      {err && <p role="alert" style="margin-top:16px;padding:12px;border-left:3px solid var(--coral);background:var(--sand)">{err}</p>}
+      <form method="post" action="/admin/debates" enctype="multipart/form-data" style="display:grid;gap:16px;margin-top:24px;max-width:720px">
+        <label>Title (the claim or dilemma)<input name="title" required /></label>
+        <label>Template
+          <select name="template">
+            <option value="benchmark">Benchmark check: worth it or overrated</option>
+            <option value="rivalry">Rivalry split: this or that</option>
+            <option value="route">Route dilemma: classic or insider</option>
+            <option value="price">Price-to-value audit: three tiers</option>
+            <option value="mandate">Single order mandate: three items</option>
+          </select></label>
+        <label>Vote labels, one per line (leave blank to use the template defaults)<textarea name="options" rows="3"></textarea></label>
+        <label>Area (e.g. Bree Street)<input name="area" required /></label>
+        <label>Meta line (e.g. Diner and cocktails)<input name="category_meta" /></label>
+        <label>The stance, one or two sentences<textarea name="stance" rows="3" required></textarea></label>
+        <label>Benchmark order<input name="benchmark_order" /></label>
+        <label>Field note<textarea name="field_note" rows="2"></textarea></label>
+        <label>Logistics<textarea name="logistics" rows="2"></textarea></label>
+        <label>Hero image (max 5 MB)<input type="file" name="image" accept="image/*" /></label>
+        <label>Second image, for split templates<input type="file" name="image2" accept="image/*" /></label>
+        <label>Publish at (leave blank for now)<input type="datetime-local" name="publish_at" /></label>
+        <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="publish" style="width:auto;min-height:0" /> Publish (starts the seven-day clock). Untick to save as a draft.</label>
+        <button class="btn" type="submit" style="justify-self:start">Save trial</button>
+      </form>
+    </section>
+    <section>
+      <h2>All trials</h2>
+      {rows.length === 0 ? <p style="margin-top:12px;color:var(--mute)">Nothing yet. Create the first one above.</p> : (
+        <div style="margin-top:16px;border-top:1px solid var(--line)">
+          {rows.map((d) => (
+            <form method="post" action="/admin/debates" style="display:flex;gap:16px;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line)">
+              <div><span class="label">{state(d)}</span><br /><strong>{d.title}</strong></div>
+              <input type="hidden" name="_delete" value={d.id} />
+              <button class="btn line" type="submit">Delete</button>
+            </form>
+          ))}
+        </div>
+      )}
+    </section>
+  </main>
+  <style>label{display:grid;gap:6px;font-weight:600}</style>
+</Base>
