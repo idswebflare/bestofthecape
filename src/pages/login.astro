@@ -1,23 +1,49 @@
 ---
 import Base from '../layouts/Base.astro';
 if (Astro.locals.user) return Astro.redirect('/');
+const GOOGLE_ENABLED = false; // switch to true once Google is enabled in Supabase
 const q = Astro.url.searchParams;
-const msg = q.get('sent') ? 'Check your email. The sign-in link is on its way.'
-  : q.get('error') ? 'That did not work. Please try again.' : '';
+const step = q.get('step');
+const email = q.get('email') ?? '';
+const errors: Record<string, string> = {
+  limit: 'Too many emails were sent. Please wait a few minutes and try again.',
+  code: 'That code is wrong or has expired. Go back and request a new one.',
+  email: 'Please enter your email address.',
+  send: 'We could not send the email. Please try again.',
+  google: 'Google sign-in is not available yet.',
+};
+const msg = errors[q.get('error') ?? ''] ?? '';
 ---
 <Base title="Enter. bestofthecape." bare>
   <main style="min-height:100dvh;display:grid;place-items:center;padding:24px">
     <div style="width:min(420px,100%);background:var(--card);border:1px solid var(--line);padding:40px 32px">
       <p class="logo" style="font-size:1.6rem">bestofthecape<i>.</i></p>
       <p style="margin:12px 0 28px;color:var(--mute)">Rolling seven-day debates on Cape Town’s best. Sign in to take part.</p>
-      {msg && <p role="status" style="margin-bottom:20px;padding:12px;background:var(--sand);border-left:3px solid var(--coral)">{msg}</p>}
-      <form method="post" action="/auth/google"><button class="btn line" style="width:100%;justify-content:center" type="submit">Continue with Google</button></form>
-      <p class="label" style="text-align:center;margin:20px 0">or use a magic link</p>
-      <form method="post" action="/auth/magic" style="display:grid;gap:12px">
-        <label class="label" for="email">Email address</label>
-        <input id="email" name="email" type="email" autocomplete="email" required />
-        <button class="btn" type="submit" style="justify-content:center">Email me a link</button>
-      </form>
+      {msg && <p role="alert" style="margin-bottom:20px;padding:12px;background:var(--sand);border-left:3px solid var(--coral)">{msg}</p>}
+      {step === 'code' ? (
+        <form method="post" action="/auth/verify" style="display:grid;gap:12px">
+          <p>We emailed a code to <strong>{email}</strong>. Enter it below.</p>
+          <input type="hidden" name="email" value={email} />
+          <label class="label" for="code">Code from your email</label>
+          <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required autofocus style="font-size:1.4rem;letter-spacing:.3em;text-align:center" />
+          <button class="btn" type="submit" style="justify-content:center">Sign in</button>
+          <a href="/login" style="text-align:center;color:var(--mute)">Use a different email</a>
+        </form>
+      ) : (
+        <>
+          {GOOGLE_ENABLED && (
+            <>
+              <form method="post" action="/auth/google"><button class="btn line" style="width:100%;justify-content:center" type="submit">Continue with Google</button></form>
+              <p class="label" style="text-align:center;margin:20px 0">or use your email</p>
+            </>
+          )}
+          <form method="post" action="/auth/magic" style="display:grid;gap:12px">
+            <label class="label" for="email">Email address</label>
+            <input id="email" name="email" type="email" autocomplete="email" required />
+            <button class="btn" type="submit" style="justify-content:center">Email me a code</button>
+          </form>
+        </>
+      )}
     </div>
   </main>
 </Base>
